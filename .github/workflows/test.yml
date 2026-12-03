@@ -24,6 +24,9 @@ jobs:
       - name: Build and stage unsigned Maven artifacts locally
         run: gradle :bridgeesdk:testDebugUnitTest :bridgeesdk:publishToMavenLocal -Dmaven.repo.local="$PWD/build/maven-local"
       - run: python3 tests/test_maven_artifacts.py
+      - name: Merge the release AAR into default and restricted customer apps
+        run: gradle -p tests/manifest-consumer processInheritedDebugMainManifest processStrictDebugMainManifest --no-daemon --console=plain
+      - run: python3 tests/test_consumer_manifest.py
 
       - uses: actions/upload-artifact@v4
         with:
