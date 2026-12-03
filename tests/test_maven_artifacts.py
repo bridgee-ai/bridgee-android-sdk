@@ -14,6 +14,15 @@ PREFIX = DIRECTORY / f"{ARTIFACT}-{VERSION}"
 NS = {"m": "http://maven.apache.org/POM/4.0.0"}
 
 class MavenArtifacts(unittest.TestCase):
+    def test_release_aar_does_not_set_customer_application_security_policy(self):
+        with zipfile.ZipFile(str(PREFIX) + '.aar') as aar:
+            manifest = ET.fromstring(aar.read('AndroidManifest.xml'))
+        application = manifest.find('application')
+        android = '{http://schemas.android.com/apk/res/android}'
+        if application is not None:
+            for attribute in ('usesCleartextTraffic', 'requestLegacyExternalStorage', 'networkSecurityConfig'):
+                self.assertNotIn(android + attribute, application.attrib)
+
     def test_pom_coordinates_metadata_and_dependencies(self):
         pom = ET.parse(str(PREFIX) + ".pom").getroot()
         for name, expected in [("groupId", "ai.bridgee"), ("artifactId", ARTIFACT),

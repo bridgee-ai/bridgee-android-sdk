@@ -13,7 +13,6 @@ android {
         versionCode Integer.parseInt(project.VERSION_CODE)
         versionName project.VERSION_NAME
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        manifestPlaceholders = [usesCleartextTraffic: "true"]
     }
     
     compileOptions {

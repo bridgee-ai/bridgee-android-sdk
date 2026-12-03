@@ -1,0 +1,21 @@
+plugins { id 'com.android.application' version '8.2.0' }
+
+android {
+    namespace 'ai.bridgee.manifestfixture'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'ai.bridgee.manifestfixture'
+        minSdk 21
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    flavorDimensions 'security'
+    productFlavors {
+        inherited { dimension 'security' }
+        strict { dimension 'security' }
+    }
+}
+
+// Test the actual unsigned release AAR, not a copy of the source manifest.
+dependencies { implementation files('../../bridgeesdk/build/outputs/aar/bridgeesdk-release.aar') }
