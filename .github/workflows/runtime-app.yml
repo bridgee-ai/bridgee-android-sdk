@@ -16,6 +16,9 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
       - name: Install the isolated runtime fixture toolchain
         run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0' 'system-images;android-35;google_apis;x86_64' 'emulator'
       - uses: gradle/actions/setup-gradle@v4
