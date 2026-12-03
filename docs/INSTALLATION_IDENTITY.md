@@ -9,6 +9,11 @@ commit antes da rede. Nova instância do cliente ou rotação da chave móvel
 preserva o UUID; outro tenant recebe outro UUID. O segredo do produtor de consumo
 nunca é recebido nem armazenado pelo SDK.
 
+Um lock de arquivo serializa a criação entre processos, além da exclusão na
+transação SQLite. Arquivo existente truncado também falha fechado; não é tratado
+como instalação nova. O teste de concorrência usa instâncias em threads no JVM;
+concorrência entre processos Android ainda exige teste em aparelho.
+
 Segundo a [documentação Android de Auto Backup](https://developer.android.com/identity/data/autobackup),
 o diretório no-backup é excluído do backup automático. O SDK não pede permissões
 adicionais nem muda a política de backup do app. Ainda é necessário verificar

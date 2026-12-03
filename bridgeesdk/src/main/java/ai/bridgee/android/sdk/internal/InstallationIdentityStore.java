@@ -10,6 +10,7 @@ import java.util.UUID;
 
 /** Identidade local, sem backup automático; commit antes de rede/analytics. */
 public final class InstallationIdentityStore {
+    private static final Object PROCESS_LOCK=new Object();
     private final File database;
     public InstallationIdentityStore(Context context) {
         this(new File(context.getApplicationContext().getNoBackupFilesDir(),"bridgee-installations.db"));
@@ -22,6 +23,17 @@ public final class InstallationIdentityStore {
         Identity(String id,boolean claimed) {this.id=id;this.claimed=claimed;}
     }
     private Identity access(String tenantId,boolean claim) {
+        synchronized(PROCESS_LOCK) {
+            // Serializa também a criação do arquivo entre processos do app.
+            try(java.io.RandomAccessFile file=new java.io.RandomAccessFile(database.getPath()+".lock","rw");
+                    java.nio.channels.FileChannel channel=file.getChannel();
+                    java.nio.channels.FileLock lock=channel.lock()) {
+                if(database.exists()&&database.length()==0)throw new IllegalStateException();
+                return accessLocked(tenantId,claim);
+            } catch(Exception error) {throw new IllegalStateException("installation_store_unavailable");}
+        }
+    }
+    private Identity accessLocked(String tenantId,boolean claim) {
         try {
             if(tenantId==null||tenantId.trim().isEmpty())throw new IllegalArgumentException();
             byte[] digest=MessageDigest.getInstance("SHA-256").digest(tenantId.getBytes(StandardCharsets.UTF_8));

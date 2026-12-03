@@ -49,4 +49,11 @@ public class InstallationIdentityStoreTest {
         assertFalse(new InstallationIdentityStore(context).claimDelivery("retry"));
         assertEquals(id,new InstallationIdentityStore(context).getOrCreate("retry"));
     }
+    @Test public void truncatedExistingDatabaseDoesNotGenerateAnotherIdentity() throws Exception {
+        File file=new File(RuntimeEnvironment.getApplication().getNoBackupFilesDir(),"truncated.db");
+        assertTrue(file.createNewFile());
+        try {new InstallationIdentityStore(file).getOrCreate("tenant-a");fail("Truncated database cannot become a new installation");}
+        catch(IllegalStateException error){assertEquals("installation_store_unavailable",error.getMessage());}
+        assertEquals(0,file.length());
+    }
 }
