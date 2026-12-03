@@ -1,18 +1,23 @@
 # firstOpen: API preservada, entrega analytics alterada
 
+O candidato também persiste identidade de instalação, separa tentativa de match
+da entrega de campanha e torna dryRun sem rede. Ler
+[INSTALLATION_IDENTITY](INSTALLATION_IDENTITY.md) antes de migrar. A chamada antiga
+não inventa consentimento; o caminho medido requer `firstOpenWithConsent`.
+
 Alvos candidatos: Android 3.0.0, iOS 2.0.0 e React Native 0.2.0. Esta nota não confirma publicação nem atualização de aplicativos clientes.
 
 - `firstOpen`, MatchBundle, retorno UTM e callback/completion/Promise existentes continuam disponíveis. Não substituir chamadas do app por um evento manual Firebase.
 - Bridgee deixa deliberadamente de entregar `first_open` e `<tenant>_first_open` ao AnalyticsProvider. Firebase é o responsável por `first_open`; a integração de ecommerce existente continua responsável por `purchase`, sem duplicação pela Bridgee.
 - Permanecem `campaign_details`, `<tenant>_campaign_details` e as propriedades `install_source`, `install_medium` e `install_campaign`. Hífens do tenant são normalizados para sublinhados nos nomes dos eventos. Os parâmetros de campanha conservam `utm_source`, `utm_medium`, `utm_campaign`, `source`, `medium` e `campaign`.
 - RN novo filtra os dois nomes first_open mesmo quando ligado aos SDKs nativos antigos. Isso não atualiza os binários nativos e não promete outras funcionalidades novas dos nativos. Eventos não-alvo continuam passando pelo provider.
-- `dryRun` preserva a resolução e o resultado, sem entrega analytics nativa. Não é um modo offline: pode consultar a API. Os testes desta mudança usam somente doubles locais, sem essas chamadas.
+- `dryRun=true` encerra firstOpen com UTMs vazias, sem API, identidade ou analytics. Para testar atribuição, usar tenant de teste separado com dryRun falso e consentimento explícito.
 
 ## Antes do rollout
 
 Inventariar relatórios, funis, audiências, conversões e exports que dependam de `<tenant>_first_open` ou de parâmetros Bridgee no `first_open`. Esses eventos customizados deixam de chegar nas versões novas; não interpretar a queda como perda de instalações. Usar o `first_open` nativo Firebase para a métrica de primeira abertura, registrando a mudança de definição/data/versão. O `<tenant>_first_open` antigo era emitido após match, não comprovava instalação. A primeira abertura nativa pode representar outra população e outra contagem; tratar a transição como quebra de série/critério, sem equivalência histórica automática ou backfill fabricado. Não somar `campaign_details` e sua variante do tenant: são duas entregas da mesma campanha.
 
-Um retorno de match ou uma entrega de campanha não é um registro idempotente de instalação. Chamadas repetidas de `firstOpen` podem repetir resolução e campanha; não há garantia de exactly-once. As propriedades `install_*` não são identidade de instalação. Não usar essa contagem para faturamento. Uma futura métrica Bridgee de instalações exige contrato e persistência próprios, não a renomeação de matches.
+O SDK agora persiste um UUID por tenant/instalação e permite repetir match com o mesmo ID. A tentativa de entregar campanha tem claim persistente separado, feito antes do provider: evita repetição, mas um crash ou falha pode perder parte ou toda a entrega. Não há garantia de exactly-once. As propriedades `install_*` e eventos Firebase não são prova financeira; faturamento depende de autorização e recibo no backend/portal, ainda candidatos. Ver INSTALLATION_IDENTITY.md.
 
 ## Validação de compatibilidade
 

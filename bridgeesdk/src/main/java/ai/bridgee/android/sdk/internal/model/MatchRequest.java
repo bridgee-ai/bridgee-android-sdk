@@ -9,6 +9,15 @@ import java.util.List;
 
 public class MatchRequest {
 
+    @SerializedName("installation_id")
+    private String installationId;
+    @SerializedName("consent_granted")
+    private Boolean consentGranted;
+
+    public void setInstallationIdentity(String installationId,Boolean consentGranted) {
+        this.installationId=installationId;this.consentGranted=consentGranted;
+    }
+
     @SerializedName("metadata")
     private List<MetadataItem> metadata;
 

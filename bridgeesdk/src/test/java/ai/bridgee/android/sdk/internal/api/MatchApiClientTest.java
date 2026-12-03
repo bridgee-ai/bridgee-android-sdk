@@ -15,6 +15,35 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest = Config.NONE, sdk = 28)
 public class MatchApiClientTest {
+    @Test public void deniedConsentInTransportDoesNotCreateInstallationIdentity() {
+        android.content.Context context=org.robolectric.RuntimeEnvironment.getApplication();
+        MatchApiClient client=new MatchApiClient(context,"denied","synthetic");
+        final java.util.List<String> failures=new java.util.ArrayList<>();
+        try {
+            client.match(new android.os.Bundle(),false,new ai.bridgee.android.sdk.ResponseCallback<org.json.JSONObject>() {
+                public void ok(org.json.JSONObject response){fail("Consent denied must not match");}
+                public void error(Exception error){failures.add(error.getMessage());}
+            });
+            assertEquals(java.util.Arrays.asList("attribution_consent_required"),failures);
+            assertFalse(new java.io.File(context.getNoBackupFilesDir(),"bridgee-installations.db").exists());
+        } finally {client.shutdown();}
+    }
+    @Test public void serializesExplicitConsentAndStableInstallationIdOutsideUserMetadata() {
+        android.content.Context context=org.robolectric.RuntimeEnvironment.getApplication();
+        MatchApiClient first=new MatchApiClient(context,"tenant-a","synthetic-mobile-key");
+        MatchApiClient restarted=new MatchApiClient(context,"tenant-a","rotated-mobile-key");
+        try {
+            android.os.Bundle bundle=new android.os.Bundle();bundle.putString("installation_id","untrusted-metadata-id");
+            com.google.gson.JsonObject initial=new com.google.gson.Gson().toJsonTree(first.buildRequest(bundle,true)).getAsJsonObject();
+            com.google.gson.JsonObject retry=new com.google.gson.Gson().toJsonTree(restarted.buildRequest(bundle,true)).getAsJsonObject();
+            assertEquals(initial.get("installation_id"),retry.get("installation_id"));
+            assertNotEquals("untrusted-metadata-id",initial.get("installation_id").getAsString());
+            assertTrue(initial.get("consent_granted").getAsBoolean());
+            assertFalse(initial.toString().contains("synthetic-mobile-key"));
+            com.google.gson.JsonObject legacy=new com.google.gson.Gson().toJsonTree(first.buildRequest(bundle,null)).getAsJsonObject();
+            assertFalse(legacy.has("consent_granted"));
+        } finally {first.shutdown();restarted.shutdown();}
+    }
     static class Response extends HttpURLConnection {
         final int code;
         final String body;

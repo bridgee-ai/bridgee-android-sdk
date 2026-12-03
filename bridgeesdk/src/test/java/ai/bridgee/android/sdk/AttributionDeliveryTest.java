@@ -68,6 +68,24 @@ public class AttributionDeliveryTest {
         assertTrue(provider.events.isEmpty());
         assertTrue(provider.properties.isEmpty());
     }
+    @Test public void repeatedDeliveryAfterSdkRecreationDoesNotRepeatCampaignEvents() {
+        RecordingProvider provider=new RecordingProvider();
+        new BridgeeSDK(RuntimeEnvironment.getApplication(),provider,"restart", "test-only",false).deliverAttribution(new MatchResponse("source","medium","campaign"));
+        new BridgeeSDK(RuntimeEnvironment.getApplication(),provider,"restart", "test-only",false).deliverAttribution(new MatchResponse("source","medium","campaign"));
+        assertEquals(2,provider.events.size());
+    }
+    @Test public void dryRunFirstOpenDoesNotPersistIdentityOrContactMatchApi() {
+        RecordingProvider provider=new RecordingProvider();
+        BridgeeSDK sdk=new BridgeeSDK(RuntimeEnvironment.getApplication(),provider,"dry-run", "test-only",true);
+        final List<String> results=new ArrayList<>();
+        sdk.firstOpenWithConsent(new MatchBundle(),true,false,new ResponseCallback<MatchResponse>() {
+            public void ok(MatchResponse response){results.add(response.getUtmSource());}
+            public void error(Exception error){fail(error.getMessage());}
+        });
+        assertEquals(java.util.Arrays.asList(""),results);
+        assertFalse(new java.io.File(RuntimeEnvironment.getApplication().getNoBackupFilesDir(),"bridgee-installations.db").exists());
+        assertTrue(provider.events.isEmpty());
+    }
     @Test
     public void deniedConsentAndNativeGoogleDoNotResolveOrDeliver() {
         RecordingProvider provider = new RecordingProvider();

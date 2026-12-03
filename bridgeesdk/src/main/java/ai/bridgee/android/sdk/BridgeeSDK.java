@@ -77,10 +77,18 @@ public class BridgeeSDK {
      * the more data you provide, the more accurate the match will be.
      */
     public void firstOpen(MatchBundle mb, ResponseCallback<MatchResponse> callback) {
+        firstOpenInternal(mb, null, callback);
+    }
+
+    private void firstOpenInternal(MatchBundle mb, Boolean consentGranted, ResponseCallback<MatchResponse> callback) {
+        if (Boolean.TRUE.equals(dryRun)) {
+            if (callback != null) callback.ok(new MatchResponse("", "", ""));
+            return;
+        }
         MatchBundle matchBundle = cloneMatchBundle(mb);
         matchBundle.withCustomParam("event_name", FIRST_OPEN_EVENT_NAME);
 
-        resolveAttribution(matchBundle, new ResponseCallback<MatchResponse>() {
+        resolveAttribution(matchBundle, consentGranted, new ResponseCallback<MatchResponse>() {
             @Override
             public void ok(MatchResponse matchResponse) {
                 Log.d(TAG, "Attribution resolved");
@@ -112,11 +120,12 @@ public class BridgeeSDK {
             if (callback != null) callback.ok(new MatchResponse("", "", ""));
             return;
         }
-        firstOpen(bundle, callback);
+        firstOpenInternal(bundle, true, callback);
     }
 
     // Visibilidade de pacote permite testar a entrega sem chamar a API real.
     void deliverAttribution(MatchResponse response) {
+        if (Boolean.TRUE.equals(dryRun) || !new ai.bridgee.android.sdk.internal.InstallationIdentityStore(context).claimDelivery(tenantId)) return;
         setUserProperty("install_source", response.getUtmSource());
         setUserProperty("install_medium", response.getUtmMedium());
         setUserProperty("install_campaign", response.getUtmCampaign());
@@ -186,14 +195,14 @@ public class BridgeeSDK {
         this.dryRun = dryRun;
     }
 
-    private void resolveAttribution(MatchBundle matchBundle, ResponseCallback<MatchResponse> callback) {
+    private void resolveAttribution(MatchBundle matchBundle, Boolean consentGranted, ResponseCallback<MatchResponse> callback) {
         resolveInstallReferrer(new ResponseCallback<String>() {
             @Override
             public void ok(String installReferrer) {
                 
                 matchBundle.withCustomParam("install_referrer", installReferrer);
 
-                resolveMatch(matchBundle, new ResponseCallback<MatchResponse>() {
+                resolveMatch(matchBundle, consentGranted, new ResponseCallback<MatchResponse>() {
                     @Override
                     public void ok(MatchResponse matchResponse) {
                         Log.d(TAG, "Match resolved");
@@ -232,11 +241,11 @@ public class BridgeeSDK {
         });
     }
 
-    private <T extends MatchResponse> void resolveMatch(MatchBundle matchBundle, ResponseCallback<MatchResponse> callback) {
+    private <T extends MatchResponse> void resolveMatch(MatchBundle matchBundle, Boolean consentGranted, ResponseCallback<MatchResponse> callback) {
         // Create a new MatchApiClient instance for each call to avoid singleton issues
         MatchApiClient matchApiClient = new MatchApiClient(context, tenantId, tenantKey);
 
-        matchApiClient.match(matchBundle.toBundle(), new ResponseCallback<JSONObject>() {
+        matchApiClient.match(matchBundle.toBundle(), consentGranted, new ResponseCallback<JSONObject>() {
             @Override
             public void ok(JSONObject response) {
                 try {                    

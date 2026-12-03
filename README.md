@@ -2,6 +2,9 @@
 
 # Bridgee Android SDK
 
+O candidato inclui [identidade persistente e migração de dryRun](docs/INSTALLATION_IDENTITY.md).
+Para o caminho medido, usar `firstOpenWithConsent` com consentimento explícito.
+
 [![Maven Central](https://img.shields.io/maven-central/v/ai.bridgee/bridgee-android-sdk)](https://central.sonatype.com/artifact/ai.bridgee/bridgee-android-sdk)
 [![API](https://img.shields.io/badge/API-21%2B-brightgreen.svg?style=flat)](https://android-arsenal.com/api?level=21)
 
@@ -245,11 +248,9 @@ Para testes, você pode habilitar o modo dry run:
 BridgeeSDK sdk = BridgeeSDK.getInstance(context, provider, tenantId, tenantKey, true);
 ```
 
-No modo dry run, o SDK:
-- ✅ Executa toda a lógica de atribuição
-- ✅ Gera logs detalhados
-- ✅ Faz chamadas à API
-- ❌ **NÃO** envia eventos para o analytics provider
+No modo dry run, firstOpen retorna UTMs vazias, sem acessar a API, persistir
+identidade ou enviar analytics. Para testar atribuição, use um tenant de teste
+separado com dryRun falso e consentimento explícito.
 
 ### Configuração via BuildConfig
 
