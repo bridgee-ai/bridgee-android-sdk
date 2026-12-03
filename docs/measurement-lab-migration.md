@@ -4,7 +4,13 @@ Base inspecionada: `aa0d78b64ccb671bac95d1bc115f95d2906082d3` (main em 22/09/202
 
 [Mapa completo, origem e dependências](https://github.com/bridgee-ai/bridgee-measurement-lab/blob/codex/lab-migration-plan/docs/MIGRACAO_BRIDGEE_AI.md).
 
-## Delta desta rodada
+## Atualização do candidato
+
+O candidato agora possui [identidade persistente](INSTALLATION_IDENTITY.md),
+claim de entrega separado e dryRun sem rede. O delta histórico abaixo descreve a
+etapa anterior; seguir o guia atual para implantação e retries.
+
+## Delta histórico da migração
 
 `firstOpen` continua resolvendo Install Referrer e `/match` e mantém seus callbacks.
 A entrega analytics deixa de emitir `first_open` e `<tenant>_first_open`; Firebase
