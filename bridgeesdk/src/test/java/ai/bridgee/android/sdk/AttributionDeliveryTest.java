@@ -74,6 +74,29 @@ public class AttributionDeliveryTest {
         new BridgeeSDK(RuntimeEnvironment.getApplication(),provider,"restart", "test-only",false).deliverAttribution(new MatchResponse("source","medium","campaign"));
         assertEquals(2,provider.events.size());
     }
+    @Test public void independentFactoryRetainsOriginalProviderAndTenant() {
+        RecordingProvider first=new RecordingProvider(),next=new RecordingProvider();
+        BridgeeSDK a=BridgeeSDK.create(RuntimeEnvironment.getApplication(),first,"first-tenant","synthetic",null);
+        BridgeeSDK b=BridgeeSDK.create(RuntimeEnvironment.getApplication(),next,"next-tenant","synthetic",false);
+        assertNotSame(a,b);a.deliverAttribution(new MatchResponse("source","cpc","campaign"));
+        assertEquals(java.util.Arrays.asList("first_tenant_campaign_details","campaign_details"),first.events);assertTrue(next.events.isEmpty());
+        b.deliverAttribution(new MatchResponse("source","cpc","campaign"));assertEquals(2,next.events.size());
+    }
+    @Test public void unmatchedTransportResultDoesNotClaimCampaignDelivery() {
+        RecordingProvider provider=new RecordingProvider();BridgeeSDK sdk=BridgeeSDK.create(RuntimeEnvironment.getApplication(),provider,"late-capture","synthetic",false);
+        final java.util.List<String> states=new java.util.ArrayList<>();
+        BridgeeSDK.dispatchMatchFailure(new java.io.IOException("match_http_error:404"),new ResponseCallback<MatchResponse>() {
+            public void ok(MatchResponse response){states.add(response.getMatchState());sdk.deliverAttribution(response);}
+            public void error(Exception error){fail(error.getMessage());}
+        });
+        assertEquals(java.util.Arrays.asList("unmatched"),states);assertTrue(provider.events.isEmpty());
+        sdk.deliverAttribution(new MatchResponse("source","cpc","late"));assertEquals(2,provider.events.size());
+        final Exception quota=new java.io.IOException("match_http_error:402");
+        BridgeeSDK.dispatchMatchFailure(quota,new ResponseCallback<MatchResponse>() {
+            public void ok(MatchResponse response){fail("Quota error cannot become attribution");}
+            public void error(Exception error){assertSame(quota,error);}
+        });
+    }
     @Test public void dryRunFirstOpenDoesNotPersistIdentityOrContactMatchApi() {
         RecordingProvider provider=new RecordingProvider();
         BridgeeSDK sdk=new BridgeeSDK(RuntimeEnvironment.getApplication(),provider,"dry-run", "test-only",true);

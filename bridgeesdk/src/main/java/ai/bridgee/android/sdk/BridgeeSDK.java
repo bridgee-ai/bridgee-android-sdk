@@ -26,7 +26,7 @@ public class BridgeeSDK {
     private final InstallReferrerResolver instalReferrerResolver;
     private final String tenantId;
     private final String tenantKey;
-    private Boolean dryRun = true;
+    private final boolean dryRun;
 
     private static BridgeeSDK instance;
 
@@ -49,6 +49,11 @@ public class BridgeeSDK {
             instance = new BridgeeSDK(context, provider, tenantId, tenantKey, dryRun);
         }
         return instance;
+    }
+
+    /** Instância independente: reconfiguração não altera requisições em voo. */
+    public static BridgeeSDK create(Context context,AnalyticsProvider provider,String tenantId,String tenantKey,Boolean dryRun) {
+        return new BridgeeSDK(context,provider,tenantId,tenantKey,dryRun);
     }
 
     /** Resolve only a Play-carried Blinklink. The host app owns routing and successful-consumption persistence. */
@@ -82,7 +87,7 @@ public class BridgeeSDK {
 
     private void firstOpenInternal(MatchBundle mb, Boolean consentGranted, ResponseCallback<MatchResponse> callback) {
         if (Boolean.TRUE.equals(dryRun)) {
-            if (callback != null) callback.ok(new MatchResponse("", "", ""));
+            if (callback != null) callback.ok(MatchResponse.dryRun());
             return;
         }
         MatchBundle matchBundle = cloneMatchBundle(mb);
@@ -117,7 +122,7 @@ public class BridgeeSDK {
             return;
         }
         if (preserveNativeGoogleAttribution) {
-            if (callback != null) callback.ok(new MatchResponse("", "", ""));
+            if (callback != null) callback.ok(MatchResponse.nativeGooglePreserved());
             return;
         }
         firstOpenInternal(bundle, true, callback);
@@ -125,6 +130,7 @@ public class BridgeeSDK {
 
     // Visibilidade de pacote permite testar a entrega sem chamar a API real.
     void deliverAttribution(MatchResponse response) {
+        if (!"resolved".equals(response.getMatchState())) return;
         if (Boolean.TRUE.equals(dryRun) || !new ai.bridgee.android.sdk.internal.InstallationIdentityStore(context).claimDelivery(tenantId)) return;
         setUserProperty("install_source", response.getUtmSource());
         setUserProperty("install_medium", response.getUtmMedium());
@@ -192,7 +198,7 @@ public class BridgeeSDK {
         this.tenantId = tenantId;
         this.tenantKey = tenantKey;
         this.instalReferrerResolver = new InstallReferrerResolver(this.context);
-        this.dryRun = dryRun;
+        this.dryRun = Boolean.TRUE.equals(dryRun);
     }
 
     private void resolveAttribution(MatchBundle matchBundle, Boolean consentGranted, ResponseCallback<MatchResponse> callback) {
@@ -274,8 +280,12 @@ public class BridgeeSDK {
                 matchApiClient.shutdown();
                 
                 Log.e(TAG, "Error in Match API call");
-                callback.error(e);
+                dispatchMatchFailure(e,callback);
             }
         });
+    }
+    static void dispatchMatchFailure(Exception error,ResponseCallback<MatchResponse> callback) {
+        if(error instanceof java.io.IOException && "match_http_error:404".equals(error.getMessage())) callback.ok(MatchResponse.unmatched());
+        else callback.error(error);
     }
 }

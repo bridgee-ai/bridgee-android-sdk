@@ -9,10 +9,17 @@ commit antes da rede. Nova instância do cliente ou rotação da chave móvel
 preserva o UUID; outro tenant recebe outro UUID. O segredo do produtor de consumo
 nunca é recebido nem armazenado pelo SDK.
 
+Usar `BridgeeSDK.create(...)` para uma instância independente ao reconfigurar
+tenant/provider. O singleton legado continua disponível; a ponte RN nova não o
+usa. MatchResponse.getMatchState distingue resolved, unmatched, dry_run e
+native_google_preserved, sem confirmar pagamento. HTTP 404 retorna unmatched
+sem claim de entrega; uma captura tardia pode ser resolvida em outra tentativa.
+
 Um lock de arquivo serializa a criação entre processos, além da exclusão na
 transação SQLite. Arquivo existente truncado também falha fechado; não é tratado
 como instalação nova. O teste de concorrência usa instâncias em threads no JVM;
-concorrência entre processos Android ainda exige teste em aparelho.
+concorrência entre processos Android ainda exige teste em aparelho. Lock ocupado
+falha sem esperar por um processo suspenso; não cria outro ID.
 
 Segundo a [documentação Android de Auto Backup](https://developer.android.com/identity/data/autobackup),
 o diretório no-backup é excluído do backup automático. O SDK não pede permissões
@@ -54,6 +61,8 @@ desconexão por deadline de vinte segundos, coordenados com a autorização do
 backend. Redirects continuam desativados. Os limites não incluem eventual espera
 na fila local do executor ou resolução do Install Referrer antes do transporte.
 
+O host deve preservar elegibilidade e distinguir atualização/usuários existentes;
+não faturar upgrade do SDK ou reengajamento como instalação nova.
 O UUID declarado não atesta um aparelho ou instalação legítima. Chave móvel é
 extraível; fraude/replay e identidade do app precisam de validação no serviço.
 O wrapper anterior que bloqueia firstOpen após uma única reivindicação de host

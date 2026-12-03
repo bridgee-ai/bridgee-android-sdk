@@ -9,12 +9,22 @@ public class MatchResponse {
     private final String utmSource;
     private final String utmMedium;
     private final String utmCampaign;
+    private final String matchState;
 
     public MatchResponse(String utmSource, String utmMedium, String utmCampaign) {
+        this(utmSource,utmMedium,utmCampaign,"resolved");
+    }
+    private MatchResponse(String utmSource,String utmMedium,String utmCampaign,String state) {
         this.utmSource = utmSource;
         this.utmMedium = utmMedium;
         this.utmCampaign = utmCampaign;
+        this.matchState = state;
     }
+    /** Estado de resolução, nunca confirmação financeira. */
+    public String getMatchState() { return matchState; }
+    public static MatchResponse unmatched() { return new MatchResponse("","","","unmatched"); }
+    public static MatchResponse nativeGooglePreserved() { return new MatchResponse("","","","native_google_preserved"); }
+    public static MatchResponse dryRun() { return new MatchResponse("","","","dry_run"); }
 
     /**
      * @return The UTM source parameter

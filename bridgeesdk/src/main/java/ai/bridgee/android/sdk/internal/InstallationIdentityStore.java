@@ -27,7 +27,8 @@ public final class InstallationIdentityStore {
             // Serializa também a criação do arquivo entre processos do app.
             try(java.io.RandomAccessFile file=new java.io.RandomAccessFile(database.getPath()+".lock","rw");
                     java.nio.channels.FileChannel channel=file.getChannel();
-                    java.nio.channels.FileLock lock=channel.lock()) {
+                    java.nio.channels.FileLock lock=channel.tryLock()) {
+                if(lock==null)throw new IllegalStateException();
                 if(database.exists()&&database.length()==0)throw new IllegalStateException();
                 return accessLocked(tenantId,claim);
             } catch(Exception error) {throw new IllegalStateException("installation_store_unavailable");}

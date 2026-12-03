@@ -56,4 +56,13 @@ public class InstallationIdentityStoreTest {
         catch(IllegalStateException error){assertEquals("installation_store_unavailable",error.getMessage());}
         assertEquals(0,file.length());
     }
+    @Test public void busyLockFailsInsteadOfWaitingOrCreatingAnotherIdentity() throws Exception {
+        File database=new File(RuntimeEnvironment.getApplication().getNoBackupFilesDir(),"busy.db");
+        try(java.io.RandomAccessFile file=new java.io.RandomAccessFile(database.getPath()+".lock","rw");
+                java.nio.channels.FileChannel channel=file.getChannel();java.nio.channels.FileLock lock=channel.lock()) {
+            try {new InstallationIdentityStore(database).getOrCreate("tenant-a");fail("Busy lock must fail closed");}
+            catch(IllegalStateException error){assertEquals("installation_store_unavailable",error.getMessage());}
+            assertFalse(database.exists());
+        }
+    }
 }
