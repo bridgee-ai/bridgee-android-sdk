@@ -32,8 +32,8 @@ public class MatchApiClient {
     private static final String TAG = "BridgeeSDK";
     private static final String BASE_URL = "https://api.bridgee.ai/";
     private static final String CONTENT_TYPE = "application/json; charset=utf-8";
-    private static final int CONNECTION_TIMEOUT_MS = 500; // 0.5 segundos
-    private static final int READ_TIMEOUT_MS = 1500; // 1.5 segundos
+    private static final int CONNECTION_TIMEOUT_MS = 3000;
+    private static final int READ_TIMEOUT_MS = 12000; // Inclui resolução e autorização de consumo.
     
     private final Gson gson;
     private final ExecutorService executorService;
@@ -71,6 +71,20 @@ public class MatchApiClient {
     }
 
     public void match(android.os.Bundle bundle, ResponseCallback<JSONObject> callback) {
+        match(bundle,null,callback);
+    }
+
+    MatchRequest buildRequest(android.os.Bundle bundle,Boolean consentGranted) {
+        MatchRequest request=MatchRequest.fromBundle(bundle);
+        request.setInstallationIdentity(new ai.bridgee.android.sdk.internal.InstallationIdentityStore(context).getOrCreate(tenantId),consentGranted);
+        return request;
+    }
+
+    public void match(android.os.Bundle bundle,Boolean consentGranted,ResponseCallback<JSONObject> callback) {
+        if (Boolean.FALSE.equals(consentGranted)) {
+            callback.error(new IllegalStateException("attribution_consent_required"));
+            return;
+        }
         if (!isNetworkAvailable()) {
             callback.error(new Exception("without internet connection"));
             return;
@@ -78,12 +92,16 @@ public class MatchApiClient {
 
         executorService.execute(() -> {
             HttpURLConnection urlConnection = null;
+            java.util.Timer deadline = null;
             try {
-                MatchRequest matchRequest = MatchRequest.fromBundle(bundle);
+                MatchRequest matchRequest = buildRequest(bundle,consentGranted);
                 String json = gson.toJson(matchRequest);
                 
                 URL url = new URL(BASE_URL + "match");
                 urlConnection = (HttpURLConnection) url.openConnection();
+                final HttpURLConnection activeConnection=urlConnection;
+                deadline=new java.util.Timer("BridgeeMatchDeadline",true);
+                deadline.schedule(new java.util.TimerTask(){public void run(){try{activeConnection.disconnect();}catch(RuntimeException ignored){}}},20000L);
                 
                 configureConnection(urlConnection);
                 urlConnection.setRequestProperty("Content-Type", CONTENT_TYPE);
@@ -107,6 +125,7 @@ public class MatchApiClient {
                 callback.error(e);
             } 
             finally {
+                if (deadline != null) deadline.cancel();
                 if (urlConnection != null) 
                     urlConnection.disconnect();
             }

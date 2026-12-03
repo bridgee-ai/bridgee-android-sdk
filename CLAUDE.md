@@ -50,10 +50,10 @@ Public API surface (everything in `ai.bridgee.android.sdk`, anything under `inte
 `firstOpen` flow (see `BridgeeSDK.resolveAttribution`):
 1. `InstallReferrerResolver` opens an `InstallReferrerClient`, reads the referrer URL, prepends `success:` or `error:<reason>` and returns it as a string. Errors are surfaced as `ok("error:...")` rather than `error(e)` — the pipeline always proceeds.
 2. The referrer string is added to the `MatchBundle` as `install_referrer`, plus `event_name=first_open`.
-3. `MatchApiClient.match` POSTs the bundle (converted to a `metadata: [{key,value}]` list via `MatchRequest.fromBundle`) to `https://api.bridgee.ai/match`. Authentication is an `x-tenant-token` header containing `Base64(tenantId + ";" + tenantKey)` produced by `TenantTokenEncoder`. Timeouts are aggressive: 500 ms connect / 1500 ms read.
-4. On success, the SDK sets three user properties (`install_source/medium/campaign`) and logs four events: `first_open`, `campaign_details`, and `<tenantId>_first_open`, `<tenantId>_campaign_details`. Hyphens in event/property names are replaced with underscores before forwarding.
+3. `MatchApiClient.match` POSTs the bundle (converted to a `metadata: [{key,value}]` list via `MatchRequest.fromBundle`) to `https://api.bridgee.ai/match`. Authentication is an `x-tenant-token` header containing `Base64(tenantId + ";" + tenantKey)` produced by `TenantTokenEncoder`. Timeouts: 3 seconds connect, 12 seconds read, 20-second disconnect deadline for the transport.
+4. On success, a separate durable claim permits one campaign delivery attempt: three user properties (`install_source/medium/campaign`) and two events (`campaign_details` and its tenant variant). Firebase owns first_open; the claim is not an exactly-once delivery guarantee. Hyphens in event/property names are replaced with underscores before forwarding.
 
-`dryRun=true` short-circuits `setUserProperty` and `logEvent` (the network call and callbacks still happen, only the `AnalyticsProvider` is skipped). Use this when adding tracing — don't add logs that fire only outside dry-run.
+`dryRun=true` now short-circuits firstOpen before referrer, identity persistence, network and analytics; the callback receives empty UTMs. Use a separate test tenant to test attribution. Use this when adding tracing — don't add logs that fire only outside dry-run.
 
 `MatchApiClient` is constructed fresh per call inside `BridgeeSDK.resolveMatch` and `shutdown()` is invoked in both success and error paths — its `ExecutorService` is single-use. Don't move it back to a singleton without revisiting that lifecycle.
 
